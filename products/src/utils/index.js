@@ -1,8 +1,7 @@
 const bcrypt = require("bcrypt");
-const axios = require("axios");
 const jwt = require("jsonwebtoken");
-
-const { APP_SECRET } = require("../config");
+const amqplib = require("amqplib")
+const { APP_SECRET, RABBITMQ_URI, EXCHANGE_NAME, QUEUE_NAME } = require("../config");
 
 //Utility functions
 module.exports.GenerateSalt = async () => {
@@ -49,21 +48,57 @@ module.exports.FormateData = (data) => {
   }
 };
 
-// Customer Servisine Haber Göndericek Fonksiyon
-module.exports.PublishCustomerEvent = async (payload) => {
+//! RabbitMQ
+// Diğer servislere rabbitmq ile mesaj gönderen fonksiyonlar
+
+//! Kanal Oluştur
+module.exports.CreateChannel = async () => {
+    try {
+      // rabbitmq sunucusuna bağla
+    const connection = await amqplib.connect(RABBITMQ_URI)
+
+    //kanal oluştur
+    const channel = await connection.createChannel()
+
+      // exchange oluştur
+    // exchange: kanala gelen event mesajını alıp kuyruğa yönlendiren eleman
+    await channel.assertExchange(EXCHANGE_NAME, "direct")
+
+    // kanalı return et
+    return channel
+    } catch (error) {
+      throw error
+    }
+}
+
+//!Mesaj Yayunla
+module.exports.PublishMessage = async (channel,routingKey,message) => {
+try {
+  await channel.publish(EXCHANGE_NAME, routingKey,Buffer.from(JSON.stringify(message)))
+ console.log("🚨 Mesaj kanala gönderildi");
+  
+} catch (error) {
+  throw error
+}
+}
+
+//! Mesaj kuyruguna abone ol
+module.exports.SubscribeQueue = async () => {
   try {
-    await axios.post("http://localhost:3000/customer/app-events", { payload });
-    console.log("====== Customer Servise Haber Gönderildi =======");
+    // yeni kuyruk oluştur
+    const appQueue = await channel.assertQueue(QUEUE_NAME)
+
+    //kuyrugu kanala bağla
+    channel.bindQueue(appQueue.queue,EXCHANGE_NAME,routingKey)
+
+    //kuyruktan gelen mesajlara abone ol
+    channel.consume(appQueue.queue, (data) => {
+      console.log(" Kuyruktan mesaj alındı");
+      console.log(data.content.toString());
+      
+      
+    })
   } catch (error) {
-    console.log("Servise haber gönderilmedi", error);
+    
   }
-};
-// Shopping Servisine Haber Göndericek Fonksiyon
-module.exports.PublishShoppingEvent = async (payload) => {
-  try {
-    await axios.post("http://localhost:3000/shopping/app-events", { payload });
-    console.log("====== Shopping Servise Haber Gönderildi =======");
-  } catch (error) {
-    console.log("Servise haber gönderilmedi", error);
-  }
-};
+}

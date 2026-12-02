@@ -7,10 +7,11 @@ module.exports = {
   DB_URL: process.env.MONGODB_URI,
   APP_SECRET: process.env.APP_SECRET,
 
-  // Microservice'e geçince her servis için ayrı PORT ve DB_URL olacak.
-  // Örnek:
-  //   CUSTOMER_SERVICE_PORT: process.env.CUSTOMER_SERVICE_PORT,
-  //   PRODUCT_SERVICE_PORT:  process.env.PRODUCT_SERVICE_PORT,
-  //   SHOPPING_SERVICE_PORT: process.env.SHOPPING_SERVICE_PORT,
-  //   MSG_QUEUE_URL:         process.env.MSG_QUEUE_URL,
+ // RabbitMQ Değişkenleri
+  RABBITMQ_URI: process.env.RABBITMQ_URI,
+  EXCHANGE_NAME: process.env.EXCHANGE_NAME,
+  QUEUE_NAME: process.env.QUEUE_NAME,
+  SHOPPING_ROUTING_KEY: process.env.SHOPPING_ROUTING_KEY,
+  CUSTOMER_ROUTING_KEY: process.env.CUSTOMER_ROUTING_KEY,
+  PRODUCTS_ROUTING_KEY: process.env.PRODUCTS_ROUTING_KEY,
 };

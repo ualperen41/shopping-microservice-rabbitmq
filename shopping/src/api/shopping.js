@@ -1,4 +1,6 @@
+const { SHOPPING_ROUTING_KEY } = require("../config");
 const ShoppingService = require("../services/shopping-service");
+const { SubscribeQueue } = require("../utils");
 const UserAuth = require("./middlewares/auth");
 
 // -------------------------------------------------------
@@ -6,8 +8,10 @@ const UserAuth = require("./middlewares/auth");
 // Bu router yalnızca ShoppingService'i kullanır.
 // -------------------------------------------------------
 
-module.exports = (app) => {
+module.exports = (app, channel) => {
   const service = new ShoppingService();
+
+  SubscribeQueue(channel, SHOPPING_ROUTING_KEY, service);
 
   app.post("/order", UserAuth, async (req, res, next) => {
     const { _id } = req.user;

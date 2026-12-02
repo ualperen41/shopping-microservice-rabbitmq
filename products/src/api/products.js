@@ -1,7 +1,7 @@
 const ProductService = require("../services/product-service");
 const UserAuth = require("./middlewares/auth");
-const { PublishCustomerEvent, PublishShoppingEvent } = require("../utils/index");
-
+const { PublishMessage } = require("../utils");
+const { CUSTOMER_ROUTING_KEY, SHOPPING_ROUTING_KEY } = require("../config");
 // -------------------------------------------------------
 // MICROSERVICE HAZIRLIĞI:
 // Bu router yalnızca ProductService'i kullanır.
@@ -9,12 +9,13 @@ const { PublishCustomerEvent, PublishShoppingEvent } = require("../utils/index")
 // sadece üstteki require path'i güncellenir.
 // -------------------------------------------------------
 
-module.exports = (app) => {
+module.exports = (app,channel) => {
   const service = new ProductService();
 
   app.post("/create", async (req, res, next) => {
     try {
-      const { name, desc, type, unit, price, available, suplier, banner } = req.body;
+      const { name, desc, type, unit, price, available, suplier, banner } =
+        req.body;
       const { data } = await service.CreateProduct({
         name,
         desc,
@@ -70,8 +71,14 @@ module.exports = (app) => {
       // istek listesine eklenicek ürünü al
       const product = await service.GetProductById(req.body._id);
 
-      // customer servisine haber ver
-      await PublishCustomerEvent({ event: "ADD_TO_WISHLIST", data: { userId: _id, product } });
+      //* gönderilecek mesajı ayarla
+      const message = {
+        event: "ADD_TO_WISHLIST",
+        data: { userId: _id, product },
+      };
+
+      //* customer kuyruğuna rabbitmq ile mesaj gönder
+      await PublishMessage(channel, CUSTOMER_ROUTING_KEY, message);
 
       return res.status(200).json({ message: "İstek listesine eklendi" });
     } catch (err) {
@@ -86,8 +93,14 @@ module.exports = (app) => {
       // istek listesinden kaldırılacak ürünü al
       const product = await service.GetProductById(productId);
 
-      // customer servisine haber ver
-      await PublishCustomerEvent({ event: "REMOVE_FROM_WISHLIST", data: { userId: _id, product } });
+      // gönderilecek mesajı ayarla
+      const message  ={
+        event: "REMOVE_FROM_WISHLIST",
+        data: { userId: _id, product },
+      };
+
+      // customer kuyruğuna mesajı gönder
+      await PublishMessage(channel, CUSTOMER_ROUTING_KEY, message);
 
       return res.status(200).json({ message: "İstek listesinden kaldırıldı" });
     } catch (err) {
@@ -101,17 +114,16 @@ module.exports = (app) => {
       // sepete eklenicek ürünü al
       const product = await service.GetProductById(productId);
 
-      //* customer servisine haber ver
-      await PublishCustomerEvent({
+      //* gönderlecek mesajı ayarla
+       const message =  {
         event: "ADD_TO_CART",
         data: { userId: req.user._id, product, qty },
-      });
+      };
 
-      //* shopping servisine haber ver
-      await PublishShoppingEvent({
-        event: "ADD_TO_CART",
-        data: { userId: req.user._id, product, qty },
-      });
+     //* shopping ve customer kuyruguna haber ver
+     await PublishMessage(channel, CUSTOMER_ROUTING_KEY, message)
+     await PublishMessage(channel, SHOPPING_ROUTING_KEY, message)
+
 
       return res.status(200).json({ message: "Sepete eklendi" });
     } catch (err) {
@@ -125,17 +137,15 @@ module.exports = (app) => {
       // sepetten kaldırılacak ürünü al
       const product = await service.GetProductById(req.params.id);
 
-      //* customer servisine haber ver
-      await PublishCustomerEvent({
+   //* mesajı hazırla
+      const message = {
         event: "REMOVE_FROM_CART",
         data: { userId: _id, product, qty: 0 },
-      });
+      };
 
-      //* shopping servisine haber ver
-      await PublishShoppingEvent({
-        event: "REMOVE_FROM_CART",
-        data: { userId: _id, product, qty: 0 },
-      });
+      //* shopping ve customer kuyruğuna mesaj gönder
+      await PublishMessage(channel, CUSTOMER_ROUTING_KEY, message);
+      await PublishMessage(channel, SHOPPING_ROUTING_KEY, message);
 
       return res.status(200).json({ message: "Sepetten kaldırıldı" });
     } catch (err) {

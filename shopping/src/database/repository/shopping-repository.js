@@ -67,41 +67,14 @@ class ShoppingRepository {
     try {
       const cart = await CartModel.findOne({ customerId });
 
-      if (cart) {
-        // sepeti varsa:
-        let cartItems = cart.items;
-        let isExist = false;
+      const index = cart.items.findIndex((i) => i._id.toString() === product._id.toString());
 
-        if (cartItems.length > 0) {
-          cartItems = cartItems
-            .map((item) => {
-              if (item._id.toString() === product._id.toString()) {
-                if (isRemove) {
-                  return null;
-                } else {
-                  isExist = true;
-                  return { ...item, unit: qty };
-                }
-              }
-            })
-            .filter(Boolean);
-        }
+      if (index > -1) {
+        if (isRemove) cart.items.splice(index, 1);
+        else cart.items[index].unit = qty;
+      } else if (!isRemove) cart.items.push({ ...product, unit: qty });
 
-        // eğer ürün sepette yoksa ve silinmeyecekse: sepete ekle
-        if (!isExist && !isRemove) {
-          cartItems.push({ ...product, unit: qty });
-        }
-
-        // veritabanına güncellemeyi kaydet
-        cart.items = cartItems;
-        return await cart.save();
-      } else {
-        // sepeti yoksa: yeni sepet oluştur
-        return await CartModel.create({
-          customerId,
-          items: [{ ...product, unit: qty }],
-        });
-      }
+      return await cart.save();
     } catch (error) {
       throw new APIError("API Error", 500, "İşlem başarısız");
     }
